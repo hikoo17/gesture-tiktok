@@ -157,9 +157,9 @@ def make_heart_hands(
 ) -> list[Hand]:
     """Two hands whose index tips and thumb tips meet to form a heart.
 
-    By default the outer fingers are folded into the palm (classic heart).
-    With ``all_fingers=True`` the middle, ring and pinky fingers fan upward
-    and inward from the index like a full open-hand half-heart outline.
+    By default the outer fingers are folded into the palm (valid heart).
+    With ``all_fingers=True`` the middle, ring and pinky are raised like the
+    index; this builder is only for testing hearts that must be rejected.
     """
     cx, cy = center
     p = PALM

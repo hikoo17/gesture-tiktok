@@ -7,7 +7,7 @@ Hold a gesture in front of the camera and the live feed transforms with cinemati
 | Gesture | How to make it | Effect | HUD status |
 | --- | --- | --- | --- |
 | **Rainstorm** | Both hands in a fist with both thumbs pointing **down** | Storm colour grade, rolling clouds, fog, driving rain, splashes and lightning flashes | `🌧️ RAIN MODE` |
-| **Love** | Both hands forming a heart — index fingertips meet at the top and thumb tips meet at the bottom. Either fold the middle/ring/pinky fingers into the palm, or keep **all fingers straight like the index** to form an open full-finger heart. | Pink neon glow around the hands, floating heart emojis, bokeh and sparkles | `❤️ LOVE MODE` |
+| **Love** | Both hands forming a heart — index fingertips meet at the top and thumb tips meet at the bottom, while the **middle, ring and pinky fingers curl into a fist** on both hands (not only the index finger). Extended/splayed extra fingers reject LOVE. | Pink neon glow around the hands, floating heart emojis, bokeh and sparkles | `❤️ LOVE MODE` |
 | **Disco** | Rock / horns sign with **one or both** hands (index and pinky extended, middle and ring folded) | Beat-synced RGB spotlights, sweeping lasers, neon floor, equaliser bars, stars and optional disco music | `🪩 DISCO MODE` |
 | Nothing yet | Relaxed hands / partial gestures | Live camera with skeleton overlay | `👋 WAITING FOR GESTURE` |
 
@@ -145,7 +145,7 @@ frame + frame_id + error         HandTracker.detect()                   read lat
 - `GestureRecognizer` uses landmark geometry rather than image templates:
   - finger extension/fold state from joint angles and reach;
   - thumbs-down scoring for RAIN;
-  - index-tip and thumb-tip geometry plus hand separation for the two-hand heart (LOVE). Both outer-finger styles are supported: middle/ring/pinky folded into the palm, or all three straight and extended upward like the index; both hands must use the same style;
+  - index-tip and thumb-tip geometry plus hand separation for the two-hand heart (LOVE); all three outer fingers (middle, ring, pinky) must be curled into a fist on both hands, so an open extra finger never counts as LOVE;
   - index/pinky extension with folded middle/ring fingers for the rock sign (DISCO), valid with one or two hands.
 - `GestureStabilizer` adds temporal hysteresis (defaults in `config.py`):
   - confirmation: 6 consecutive frames **and** 0.11 s;
@@ -227,7 +227,7 @@ gesture-tiktok/
 ├── ui/
     └── overlay.py               Optional glass HUD, badges, dock, modals, toasts, hit testing
 ├── screenshots/                 Snapshot output (created on demand)
-    └── tests/                       77 unit/integration tests — no webcam or audio device required
+    └── tests/                       78 unit/integration tests — no webcam or audio device required
     ├── synthetic_hands.py       Synthetic 21-landmark hand builders
     ├── test_gesture_recognition.py
     ├── test_effects.py
@@ -273,9 +273,9 @@ The suite needs **no webcam, no microphone and no audio device**. It drives the 
 python -m unittest discover -s tests -v
 ```
 
-77 tests currently cover:
+78 tests currently cover:
 
-- **Gesture recognition and stabilisation** — every positive gesture (one- and two-handed DISCO), partial-gesture negatives, open hands/empty frames, frame+time confirmation, release hysteresis, cooldown/minimum hold, switching debounce, stray frames, reset, and accepted frame shapes.
+- **Gesture recognition and stabilisation** — every positive gesture (one- and two-handed DISCO), partial-gesture negatives, open hands/empty frames, all-extended hearts and hearts with only one or two outer fingers folded are rejected, frame+time confirmation, release hysteresis, cooldown/minimum hold, switching debounce, stray frames, reset, and accepted frame shapes.
 - **Effects and particles** — pooling, capacity, lifetimes, semi-implicit integration, tiny-lifetime sanitising, sprite helpers/cache, fade transitions, clear/idempotence, resize, invalid `dt`, and all three real effects rendering + cleaning up.
 - **Audio** — WAV validity (stereo, 16-bit, duration, non-silent, stereo width, seamless loop boundary), regeneration of missing/tiny files, disabled inert player, prepare/play/mute/volume/level transitions, shutdown, and contained init failures.
 - **HUD** — clean-feed hidden-HUD mode (no panels, badges or buttons; toasts, flashes and modals still work), all four status titles with HUD enabled, contextual subtitles, candidate progress, all modal states, toast/flash suppression under modals, tiny and common resolutions, hover highlighting, and hit-testing every dock button at 640×360, 960×540, 1280×720 and 1920×1080.

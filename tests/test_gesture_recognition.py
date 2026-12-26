@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 from config import GestureConfig
 from detection.gesture_recognition import (
@@ -17,6 +18,23 @@ from tests.synthetic_hands import (
     make_rock_hand,
     make_thumbs_down_hands,
 )
+
+
+_OUTER_JOINTS = {
+    "middle": (9, 10, 11, 12),
+    "ring": (13, 14, 15, 16),
+    "pinky": (17, 18, 19, 20),
+}
+
+
+def _graft_extended_outer(classic_hand, open_hand, finger_name: str):
+    """Copy one extended middle/ring/pinky chain onto a folded heart hand."""
+    landmarks = classic_hand.landmarks.copy()
+    world = classic_hand.world_landmarks.copy()
+    i0, i1, i2, i3 = _OUTER_JOINTS[finger_name]
+    landmarks[[i0, i1, i2, i3]] = open_hand.landmarks[[i0, i1, i2, i3]]
+    world[[i0, i1, i2, i3]] = open_hand.world_landmarks[[i0, i1, i2, i3]]
+    return replace(classic_hand, landmarks=landmarks, world_landmarks=world)
 
 
 def _detection(gesture: GestureType, confidence: float = 0.9) -> GestureDetection:
@@ -41,33 +59,47 @@ class GestureRecognizerTests(unittest.TestCase):
         for x, y in result.hand_centers:
             self.assertTrue(0.0 <= x <= 1.0 and 0.0 <= y <= 1.0)
 
-    def test_love_two_hand_heart(self) -> None:
-        for hands in (make_heart_hands(), make_heart_hands(all_fingers=True)):
-            result = self.recognizer.recognize(hands, (720, 1280))
-            self.assertEqual(result.gesture, GestureType.LOVE)
-            self.assertGreaterEqual(result.confidence, 0.9)
-            self.assertEqual(result.hand_count, 2)
-
-    def test_love_accepts_all_fingers_extended_like_index(self) -> None:
-        hands = make_heart_hands(all_fingers=True)
-        result = self.recognizer.recognize(hands, (720, 1280))
+    def test_love_two_hand_heart_with_other_fingers_folded(self) -> None:
+        result = self.recognizer.recognize(make_heart_hands(), (720, 1280))
         self.assertEqual(result.gesture, GestureType.LOVE)
+        self.assertGreaterEqual(result.confidence, 0.9)
+        self.assertEqual(result.hand_count, 2)
         for analysis in result.analyses:
             for name in ("middle", "ring", "pinky"):
                 finger = analysis.fingers[name]
-                self.assertTrue(finger.extended, msg=name)
-                self.assertLess(finger.pip_angle, 180.0)  # straight, not hyperextended
-                self.assertGreaterEqual(finger.reach, 1.04)
+                self.assertTrue(finger.folded, msg=name)
+                self.assertFalse(finger.extended, msg=name)
 
-    def test_love_rejects_half_open_and_mixed_heart_styles(self) -> None:
-        full = make_heart_hands(all_fingers=True)
+    def test_love_rejects_all_fingers_extended(self) -> None:
+        # Index + thumb heart geometry alone is not enough: the other three
+        # upper fingers must form a fist instead of being raised like the index.
+        result = self.recognizer.recognize(make_heart_hands(all_fingers=True), (720, 1280))
+        self.assertEqual(result.gesture, GestureType.NONE)
+        self.assertEqual(result.scores[GestureType.LOVE], 0.0)
+
+    def test_love_requires_every_other_upper_finger_to_fist(self) -> None:
+        # Even one unfolded middle/ring/pinky finger on either hand must not
+        # activate LOVE; this covers "not only the index finger" hearts.
         classic = make_heart_hands()
-        cases = (
-            full[:1],
-            classic[:1],
-            [classic[0], full[1]],
-            [full[0], classic[1]],
-        )
+        open_hand = make_heart_hands(all_fingers=True)
+        for hand_index in (0, 1):
+            for finger_name in ("middle", "ring", "pinky"):
+                with self.subTest(hand=hand_index, finger=finger_name):
+                    hands = list(classic)
+                    hands[hand_index] = _graft_extended_outer(
+                        classic[hand_index], open_hand[hand_index], finger_name
+                    )
+                    result = self.recognizer.recognize(hands, (720, 1280))
+                    # An extended pinky with folded middle/ring naturally
+                    # resembles the rock/horns sign, so DISCO is allowed here;
+                    # what matters is that LOVE specifically does not activate.
+                    self.assertNotEqual(result.gesture, GestureType.LOVE)
+                    self.assertEqual(result.scores[GestureType.LOVE], 0.0)
+
+    def test_love_rejects_half_heart_and_mixed_finger_styles(self) -> None:
+        classic = make_heart_hands()
+        full = make_heart_hands(all_fingers=True)
+        cases = (classic[:1], full[:1], [classic[0], full[1]], [full[0], classic[1]])
         for hands in cases:
             result = self.recognizer.recognize(hands, (720, 1280))
             self.assertEqual(result.gesture, GestureType.NONE, msg=f"hands={len(hands)}")

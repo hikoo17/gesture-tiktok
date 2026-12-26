@@ -57,8 +57,8 @@ def build_parser(base: Optional[AppConfig] = None) -> argparse.ArgumentParser:
         epilog=(
             "Gestures:\n"
             "  RAIN   both hands make a thumbs-down fist\n"
-            "  LOVE   both hands form a heart (index + thumbs, all fingers straight\n"
-            "         like the index, or outer fingers folded)\n"
+            "  LOVE   both hands form a heart with index + thumbs; middle,\n"
+            "         ring and pinky folded into a fist on both hands\n"
             "  DISCO  rock / horns sign with one or both hands\n"
             "\n"
             "In-app controls:\n"

@@ -289,9 +289,9 @@ def heart_score(
     A heart requires four independent geometric facts, not just proximity:
     index fingertips meet at the top, thumb tips meet at the bottom, the two
     contact points are vertically separated, and the wrists sit apart below
-    them.  The outer fingers may either stay curled out of the way (classic
-    heart) or all stay straight and extended like the index finger (open
-    full-finger heart); every hand in a pair must use the same variant.
+    them.  The middle, ring and pinky fingers must all stay curled into the
+    palm on both hands, so LOVE is not a normal open hand or a single raised
+    index finger.
     """
     cfg = config or GestureConfig()
     palm = 0.5 * (hand_a.palm + hand_b.palm)
@@ -328,8 +328,7 @@ def heart_score(
     index_reach_scores: list[float] = []
     index_bend_scores: list[float] = []
     thumb_scores: list[float] = []
-    classic_outer_scores: list[Optional[float]] = []
-    open_outer_scores: list[Optional[float]] = []
+    curl_scores: list[float] = []
 
     for hand, sign in ((left, 1.0), (right, -1.0)):
         pts = hand.points
@@ -353,32 +352,10 @@ def heart_score(
         if hand.thumb_reach < 0.42 or hand.thumb_ip_angle < 98.0:
             return 0.0
 
-        # Outer fingers have two valid heart styles:
-        #   * classic: middle/ring/pinky curled out of the way;
-        #   * open: all three stay straight and point upward like the index.
-        folded_count = sum(1 for f in outer if f.folded)
-        classic_score: Optional[float] = None
-        if folded_count >= 2 and not any(f.extended for f in outer):
-            classic_score = float(np.mean([f.fold_score for f in outer]))
-
-        open_scores: list[float] = []
-        for name in ("middle", "ring", "pinky"):
-            finger = hand.fingers[name]
-            mcp_i, _, _, tip_i = _FINGER_JOINTS[name]
-            tip_up = float(pts[mcp_i, 1] - pts[tip_i, 1])
-            straight = (
-                finger.pip_angle >= 135.0
-                and finger.dip_angle >= 118.0
-                and finger.reach >= 1.02
-                and tip_up >= 0.10 * palm
-                and not finger.folded
-            )
-            if not straight:
-                open_scores = []
-                break
-            open_scores.append(_clamp(finger.extension_score))
-        open_score: Optional[float] = float(np.mean(open_scores)) if open_scores else None
-        if classic_score is None and open_score is None:
+        # The three remaining upper fingers must ALL curl into a fist on both
+        # hands. Only the index finger arches up to the top of the heart; any
+        # extended or unfurled outer finger disqualifies the shape.
+        if not all(f.folded for f in outer) or any(f.extended for f in outer):
             return 0.0
 
         inward_scores.append(_clamp((inward - 0.05 * palm) / (0.35 * palm)))
@@ -386,19 +363,7 @@ def heart_score(
         index_reach_scores.append(_clamp((index_reach - 1.02) / 0.45))
         index_bend_scores.append(_clamp((index.pip_angle - 95.0) / 45.0))
         thumb_scores.append(hand.thumb_extended and _clamp(hand.thumb_reach / 0.65) or 0.25)
-        classic_outer_scores.append(classic_score)
-        open_outer_scores.append(open_score)
-
-    # Both hands must agree on the heart style. Mixing a folded hand with an
-    # open one is usually a transition frame, not a deliberate heart.
-    outer_shape_variants: list[float] = []
-    if all(score is not None for score in classic_outer_scores):
-        outer_shape_variants.append(float(np.mean(classic_outer_scores)))  # type: ignore[arg-type]
-    if all(score is not None for score in open_outer_scores):
-        outer_shape_variants.append(float(np.mean(open_outer_scores)))  # type: ignore[arg-type]
-    if not outer_shape_variants:
-        return 0.0
-    outer_shape_score = max(outer_shape_variants)
+        curl_scores.append(float(np.mean([f.fold_score for f in outer])))
 
     index_touch = 1.0 - _clamp((index_gap - 0.12 * palm) / (0.60 * palm))
     thumb_touch = 1.0 - _clamp((thumb_gap - 0.15 * palm) / (0.75 * palm))
@@ -426,7 +391,7 @@ def heart_score(
         + 0.12 * side_score
         + 0.10 * below_score
         + 0.10 * index_shape
-        + 0.08 * outer_shape_score
+        + 0.08 * float(np.mean(curl_scores))
         + 0.07 * float(np.mean(thumb_scores))
     )
     return float(_clamp(confidence))
